@@ -58,11 +58,29 @@ export function menuBackdrop(ctx, time) {
   }
   ctx.beginPath(); ctx.arc(bx, by, 8, 0, 6.29); ctx.fill();
   ctx.restore();
-  // Pitch strip at the foot.
+  // Floodlight beams sweeping the menu bowl.
+  for (const fx of [90, VIEW.width - 90]) {
+    const dir = fx < VIEW.width / 2 ? 1 : -1;
+    const beam = ctx.createLinearGradient(fx, 60, VIEW.width / 2, VIEW.height);
+    beam.addColorStop(0, 'rgba(255,246,200,0.16)');
+    beam.addColorStop(1, 'rgba(255,246,200,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(fx - 26, 48); ctx.lineTo(fx + 26, 48);
+    ctx.lineTo(VIEW.width / 2 + dir * 330, VIEW.height);
+    ctx.lineTo(VIEW.width / 2 - dir * 430, VIEW.height);
+    ctx.closePath(); ctx.fill();
+  }
+  // Checker pitch strip at the foot, lit like a broadcast wide shot.
   ctx.fillStyle = '#176331';
   ctx.fillRect(0, VIEW.height - 64, VIEW.width, 64);
   ctx.fillStyle = '#1e7a3c';
   for (let i = 0; i < 14; i += 2) ctx.fillRect(i * (VIEW.width / 14), VIEW.height - 64, VIEW.width / 14, 64);
+  const footLight = ctx.createLinearGradient(0, VIEW.height - 64, 0, VIEW.height);
+  footLight.addColorStop(0, 'rgba(0,0,0,0.28)');
+  footLight.addColorStop(1, 'rgba(190,255,205,0.16)');
+  ctx.fillStyle = footLight;
+  ctx.fillRect(0, VIEW.height - 64, VIEW.width, 64);
   ctx.strokeStyle = 'rgba(255,255,255,0.85)';
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(0, VIEW.height - 64); ctx.lineTo(VIEW.width, VIEW.height - 64); ctx.stroke();

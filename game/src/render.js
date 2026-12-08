@@ -1,5 +1,5 @@
-// Match rendering: floodlit stadium, animated crowd, striped pitch with full markings,
-// netted goals, patterned kits with numbers, the bending ball trail, weather and HUD.
+// Broadcast match rendering: tiered night stadium, floodlight beams, depth-shaded
+// checker-mown pitch, larger outlined players, netted goals and a TV-style HUD.
 import { PITCH, VIEW } from './data.js';
 import { clamp, makeRng } from './util.js';
 import { PHASE, matchMinute, possessionShare } from './engine.js';
@@ -62,60 +62,109 @@ function buildPitchLayer(stadium) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
 
-  // Stands: tiered crowd dots on all four sides, denser behind the goals.
+  // Stands: dark tiered bowl with muted crowd texture, so the pitch stays the hero.
   const crowdBand = (x, y, w, h, density) => {
-    ctx.fillStyle = 'rgba(8,10,20,0.55)';
+    const tier = ctx.createLinearGradient(x, y, x, y + h);
+    tier.addColorStop(0, 'rgba(4,7,18,0.96)');
+    tier.addColorStop(0.55, 'rgba(16,22,44,0.94)');
+    tier.addColorStop(1, 'rgba(5,8,20,0.97)');
+    ctx.fillStyle = tier;
     ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    for (let ty = y + 12; ty < y + h; ty += 14) ctx.fillRect(x, ty, w, 1);
     const n = Math.floor(w * h * density);
     for (let i = 0; i < n; i++) {
       ctx.fillStyle = stadium.crowd[Math.floor(rng() * stadium.crowd.length)];
-      ctx.globalAlpha = 0.55 + rng() * 0.45;
+      ctx.globalAlpha = 0.28 + rng() * 0.42;
       const px = x + rng() * w, py = y + rng() * h;
-      ctx.beginPath(); ctx.arc(px, py, 2.1 + rng() * 1.5, 0, 6.29); ctx.fill();
-      if (rng() < 0.3) { ctx.fillRect(px - 2.4, py + 2.4, 4.8, 3.4); }
+      ctx.beginPath(); ctx.arc(px, py, 1.5 + rng() * 1.2, 0, 6.29); ctx.fill();
+      if (rng() < 0.22) ctx.fillRect(px - 1.8, py + 1.8, 3.6, 2.6);
     }
     ctx.globalAlpha = 1;
   };
-  crowdBand(0, 34, VIEW.width, 62, 0.055);
-  crowdBand(0, VIEW.height - 52, VIEW.width, 52, 0.05);
-  crowdBand(0, 96, 62, VIEW.height - 148, 0.06);
-  crowdBand(VIEW.width - 62, 96, 62, VIEW.height - 148, 0.06);
+  crowdBand(0, 34, VIEW.width, 62, 0.045);
+  crowdBand(0, VIEW.height - 52, VIEW.width, 52, 0.042);
+  crowdBand(0, 96, 62, VIEW.height - 148, 0.05);
+  crowdBand(VIEW.width - 62, 96, 62, VIEW.height - 148, 0.05);
+  // Roof shadow and a bright rim where the bowl meets the pitch.
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ctx.fillRect(0, 34, VIEW.width, 10);
+  ctx.fillRect(0, VIEW.height - 52, VIEW.width, 8);
+  ctx.fillStyle = 'rgba(255,217,77,0.55)';
+  ctx.fillRect(58, 94, VIEW.width - 116, 2);
+  ctx.fillRect(58, VIEW.height - 54, VIEW.width - 116, 2);
 
   if (stadium.night) {
     for (const fx of [70, VIEW.width - 70]) {
-      const glow = ctx.createRadialGradient(fx, 60, 4, fx, 60, 330);
-      glow.addColorStop(0, 'rgba(255,246,200,0.5)');
+      const dir = fx < VIEW.width / 2 ? 1 : -1;
+      const beam = ctx.createLinearGradient(fx, 54, PITCH.cx, PITCH.cy);
+      beam.addColorStop(0, 'rgba(255,246,200,0.20)');
+      beam.addColorStop(1, 'rgba(255,246,200,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(fx - 24, 40); ctx.lineTo(fx + 24, 40);
+      ctx.lineTo(PITCH.cx + dir * 260, PITCH.bottom);
+      ctx.lineTo(PITCH.cx - dir * 420, PITCH.bottom);
+      ctx.closePath(); ctx.fill();
+      const glow = ctx.createRadialGradient(fx, 56, 4, fx, 56, 300);
+      glow.addColorStop(0, 'rgba(255,246,200,0.55)');
       glow.addColorStop(1, 'rgba(255,246,200,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+      ctx.fillStyle = '#10182e';
+      rounded(ctx, fx - 30, 34, 60, 42, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,248,214,0.8)'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#fff8d6';
+      ctx.shadowColor = '#fff3b0'; ctx.shadowBlur = 12;
       for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
-        ctx.beginPath(); ctx.arc(fx - 18 + c * 12, 42 + r * 12, 4.4, 0, 6.29); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx - 18 + c * 12, 44 + r * 12, 4.2, 0, 6.29); ctx.fill();
       }
+      ctx.shadowBlur = 0;
     }
   }
 
   // Advertising boards.
   const board = (x, y, w, h, text, i) => {
-    ctx.fillStyle = ['#102a5c', '#7a1224', '#0c3b24', '#3b0764'][i % 4];
+    const led = ctx.createLinearGradient(x, y, x, y + h);
+    const base = ['#123a7d', '#9b1730', '#0e5a34', '#4c1485'][i % 4];
+    led.addColorStop(0, base); led.addColorStop(0.5, '#0a1024'); led.addColorStop(1, base);
+    ctx.fillStyle = led;
     ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(x, y, w, 2);
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 15px system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(255,255,255,0.65)'; ctx.shadowBlur = 5;
     ctx.fillText(text, x + w / 2, y + h / 2 + 1);
+    ctx.shadowBlur = 0;
   };
   stadium.boards.forEach((text, i) => board(PITCH.x - 34 + i * ((PITCH.w + 68) / 4), PITCH.y - 26, (PITCH.w + 68) / 4 - 4, 22, text, i));
   stadium.boards.forEach((text, i) => board(PITCH.x - 34 + i * ((PITCH.w + 68) / 4), PITCH.bottom + 6, (PITCH.w + 68) / 4 - 4, 22, stadium.boards[(i + 2) % 4], i + 1));
 
-  // Mown stripes and a soft vignette of light on the grass.
-  const stripes = 14;
+  // Checker-mown grass with broadcast depth: brighter near camera, darker far side.
+  const stripes = 14, rows = 7;
   for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = stadium.pitch[i % 2];
-    ctx.fillRect(PITCH.x - 38 + (i * (PITCH.w + 76)) / stripes, PITCH.y - 4, (PITCH.w + 76) / stripes + 1, PITCH.h + 8);
+    for (let j = 0; j < rows; j++) {
+      ctx.fillStyle = stadium.pitch[(i + j) % 2];
+      ctx.fillRect(
+        PITCH.x - 38 + (i * (PITCH.w + 76)) / stripes,
+        PITCH.y - 4 + (j * (PITCH.h + 8)) / rows,
+        (PITCH.w + 76) / stripes + 1,
+        (PITCH.h + 8) / rows + 1,
+      );
+    }
   }
+  const depth = ctx.createLinearGradient(0, PITCH.y, 0, PITCH.bottom);
+  depth.addColorStop(0, 'rgba(2,20,10,0.34)');
+  depth.addColorStop(0.45, 'rgba(255,255,220,0.05)');
+  depth.addColorStop(1, 'rgba(190,255,205,0.14)');
+  ctx.fillStyle = depth;
+  ctx.fillRect(PITCH.x - 38, PITCH.y - 4, PITCH.w + 76, PITCH.h + 8);
   const light = ctx.createRadialGradient(PITCH.cx, PITCH.cy, 120, PITCH.cx, PITCH.cy, 760);
-  light.addColorStop(0, 'rgba(255,255,220,0.13)');
-  light.addColorStop(1, 'rgba(0,0,0,0.16)');
+  light.addColorStop(0, 'rgba(255,255,220,0.16)');
+  light.addColorStop(0.72, 'rgba(0,0,0,0)');
+  light.addColorStop(1, 'rgba(0,0,0,0.24)');
   ctx.fillStyle = light;
   ctx.fillRect(PITCH.x - 38, PITCH.y - 4, PITCH.w + 76, PITCH.h + 8);
   // Grass speckle.
@@ -217,8 +266,13 @@ export function drawPlayer(ctx, match, p, isActive) {
   const legSwing = Math.sin(p.runPhase) * 8 * run;
   ctx.save();
   ctx.translate(p.x, p.y);
-  // Shadow.
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  // Broadcast depth: far-side players a touch smaller, near-side players hero-sized.
+  const depthScale = 1.02 + clamp((p.y - PITCH.y) / PITCH.h, 0, 1) * 0.34;
+  ctx.scale(depthScale, depthScale);
+  // Long floodlight shadow plus a soft contact shadow.
+  ctx.fillStyle = 'rgba(0,0,0,0.20)';
+  ctx.beginPath(); ctx.ellipse(10, 16, 19, 5.5, 0.28, 0, 6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
   ctx.beginPath(); ctx.ellipse(2, 13, 13, 5, 0, 0, 6.29); ctx.fill();
   if (isActive) {
     ctx.strokeStyle = '#ffd94d';
@@ -274,7 +328,12 @@ export function drawPlayer(ctx, match, p, isActive) {
   // Torso with the club pattern and shirt number.
   ctx.save();
   ctx.translate(0, -8);
-  kitPattern(ctx, keeperKit, 19, 17);
+  ctx.strokeStyle = 'rgba(5,8,18,0.72)';
+  ctx.lineWidth = 2;
+  rounded(ctx, -10.5, -9.5, 21, 19, 6); ctx.stroke();
+  kitPattern(ctx, keeperKit, 20, 18);
+  ctx.fillStyle = 'rgba(255,255,255,0.20)';
+  ctx.fillRect(-9, -8, 4, 16);
   ctx.fillStyle = 'rgba(255,255,255,0.95)';
   ctx.font = '900 10px system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -310,7 +369,11 @@ export function drawBall(ctx, match) {
   ctx.beginPath();
   ctx.ellipse(ball.x + 3 + ball.z * 0.12, ball.y + 5, Math.max(4, 9 - ball.z * 0.03), Math.max(2, 4 - ball.z * 0.015), 0, 0, 6.29);
   ctx.fill();
-  const r = 8 + ball.z * 0.035;
+  const r = 9.5 + ball.z * 0.04;
+  if (ball.isShot) {
+    ctx.fillStyle = 'rgba(255,217,77,0.22)';
+    ctx.beginPath(); ctx.arc(ball.x, ball.y - lift, r * 2.1, 0, 6.29); ctx.fill();
+  }
   const grad = ctx.createRadialGradient(ball.x - r * 0.35, ball.y - lift - r * 0.4, 1, ball.x, ball.y - lift, r);
   grad.addColorStop(0, '#ffffff');
   grad.addColorStop(0.75, '#eef2f5');
@@ -381,37 +444,38 @@ function drawHud(ctx, match, input) {
   ctx.fillText(match.half === 1 ? '1ST HALF' : '2ND HALF', VIEW.width / 2 + 62, y + 46);
   ctx.restore();
 
-  // Crowd momentum meter, top left.
+  // Crowd momentum meter in the top-left broadcast strip, clear of the LED boards.
   ctx.save();
-  const mx = 76, my = 66;
-  ctx.fillStyle = 'rgba(7,11,24,0.82)';
-  rounded(ctx, mx - 8, my - 8, 252, 46, 10); ctx.fill();
+  const mx = 24, my = 16;
+  ctx.fillStyle = 'rgba(7,11,24,0.86)';
+  rounded(ctx, mx - 8, my - 8, 356, 52, 10); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#fff';
   ctx.font = '900 12px system-ui, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(match.surgeT > 0 ? 'CROWD SURGE!' : 'CROWD MOMENTUM', mx, my + 4);
   ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  rounded(ctx, mx, my + 15, 236, 12, 6); ctx.fill();
-  const grad = ctx.createLinearGradient(mx, 0, mx + 236, 0);
+  rounded(ctx, mx, my + 15, 330, 12, 6); ctx.fill();
+  const grad = ctx.createLinearGradient(mx, 0, mx + 330, 0);
   grad.addColorStop(0, '#19c2b8'); grad.addColorStop(0.65, '#ffd94d'); grad.addColorStop(1, '#ff7a59');
   ctx.fillStyle = grad;
-  if (match.momentum > 1) { rounded(ctx, mx, my + 15, 236 * clamp(match.momentum / 100, 0, 1), 12, 6); ctx.fill(); }
+  if (match.momentum > 1) { rounded(ctx, mx, my + 15, 330 * clamp(match.momentum / 100, 0, 1), 12, 6); ctx.fill(); }
   if (match.surgeT > 0) {
     ctx.fillStyle = '#ffd94d';
     ctx.font = '900 15px system-ui, sans-serif';
-    ctx.fillText(`${Math.ceil(match.surgeT)}s`, mx + 196, my + 4);
+    ctx.fillText(`${Math.ceil(match.surgeT)}s`, mx + 300, my + 4);
   }
   ctx.restore();
 
   // Mini stats, top right.
   ctx.save();
   ctx.fillStyle = 'rgba(7,11,24,0.78)';
-  rounded(ctx, VIEW.width - 322, 66, 246, 46, 10); ctx.fill();
+  rounded(ctx, VIEW.width - 372, 8, 356, 52, 10); ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.font = '700 12.5px system-ui, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(`Shots ${home.stats.shots}–${away.stats.shots}   Possession ${possessionShare(match, 0)}%`, VIEW.width - 308, 82);
-  ctx.fillText(`Passes ${home.stats.passesDone}/${home.stats.passes}   ${match.stadium.name}`, VIEW.width - 308, 100);
+  ctx.fillText(`Shots ${home.stats.shots}–${away.stats.shots}   Possession ${possessionShare(match, 0)}%`, VIEW.width - 356, 25);
+  ctx.fillText(`Passes ${home.stats.passesDone}/${home.stats.passes}   ${match.stadium.name}`, VIEW.width - 356, 45);
   ctx.restore();
 
   // Commentary ticker and controls.
