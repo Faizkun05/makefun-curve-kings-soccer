@@ -54,7 +54,13 @@ function stageCover(state) {
   // Strike toward just outside the far post, then bend it back in with aftertouch.
   const aimAngle = Math.atan2(300 - match.ball.y, PITCH.right - match.ball.x);
   shootBall(match, shooter, aimAngle, 0.78, 0.35);
-  step(match, 0.30, { ...idleInput, aftertouch: 1 });
+  step(match, 0.34, { ...idleInput, aftertouch: 1 });
+  // Broadcast cover pose: keeper at full stretch, runners mid-stride, no pile-up.
+  keeper.dive = 0.85; keeper.diveDir = -1; keeper.x = PITCH.right - 34; keeper.y = PITCH.cy - 26;
+  for (const team of match.teams) for (const pl of team.players) {
+    if (!pl.isKeeper) { pl.speedNow = 150 + (pl.idx % 5) * 28; pl.runPhase = pl.idx * 1.37; }
+  }
+  shooter.speedNow = 60; shooter.kickAnim = 0.55;
   match.commentary = 'Bending away from the keeper — pure aftertouch!';
   match.commentaryT = 9;
   state.match = match;
