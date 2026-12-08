@@ -3,6 +3,7 @@
 import { PITCH, VIEW } from './data.js';
 import { clamp, makeRng } from './util.js';
 import { PHASE, matchMinute, possessionShare } from './engine.js';
+import { drawScene3D, projectEngine } from './render3d.js';
 
 let pitchCache = null;
 let pitchCacheKey = '';
@@ -564,18 +565,20 @@ function drawHud(ctx, match, input) {
     ctx.strokeStyle = match.charging ? '#ff7a59' : 'rgba(255,217,77,0.85)';
     ctx.lineWidth = match.charging ? 4 : 2.5;
     ctx.setLineDash([8, 7]);
-    ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(input.aimX, input.aimY); ctx.stroke();
+    const bp = projectEngine(ball.x, ball.y, ball.z);
+    ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(input.aimX, input.aimY); ctx.stroke();
     ctx.setLineDash([]);
     ctx.beginPath(); ctx.arc(input.aimX, input.aimY, 9, 0, 6.29); ctx.stroke();
     if (match.charging) {
       ctx.fillStyle = 'rgba(7,11,24,0.85)';
-      rounded(ctx, active.x - 34, active.y - 58, 68, 13, 6); ctx.fill();
+      const ap = projectEngine(active.x, active.y, 72);
+      rounded(ctx, ap.x - 34, ap.y - 16, 68, 13, 6); ctx.fill();
       ctx.fillStyle = match.charge > 0.82 ? '#ff4757' : '#ffd94d';
-      rounded(ctx, active.x - 31, active.y - 55, 62 * match.charge, 7, 4); ctx.fill();
+      rounded(ctx, ap.x - 31, ap.y - 13, 62 * match.charge, 7, 4); ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.font = '900 11px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('POWER', active.x, active.y - 66);
+      ctx.fillText('POWER', projectEngine(active.x, active.y, 72).x, projectEngine(active.x, active.y, 72).y - 24);
     }
     ctx.restore();
   }
@@ -621,47 +624,7 @@ function drawBanner(ctx, match) {
 }
 
 export function drawMatch(ctx, match, input) {
-  const key = match.stadium.name;
-  if (pitchCacheKey !== key) { pitchCache = buildPitchLayer(match.stadium); pitchCacheKey = key; }
-  ctx.save();
-  if (match.shake > 0) {
-    ctx.translate((Math.random() - 0.5) * match.shake, (Math.random() - 0.5) * match.shake);
-  }
-  ctx.drawImage(pitchCache, 0, 0);
-  const ripple = match.phase === PHASE.GOAL ? Math.max(0, match.phaseT - 1.8) : 0;
-  drawGoal(ctx, 0, ripple);
-  drawGoal(ctx, 1, ripple);
-  // Flags wave harder during a surge or goal celebration.
-  const excitement = match.surgeT > 0 || match.phase === PHASE.GOAL ? 1 : 0.35;
-  ctx.globalAlpha = 0.82;
-  for (let i = 0; i < 26; i++) {
-    const x = 90 + i * 44;
-    const wave = Math.sin(match.elapsed * (4 + excitement * 6) + i * 0.8) * (3 + excitement * 6);
-    ctx.fillStyle = match.teams[i % 2].data.shirt;
-    ctx.beginPath();
-    ctx.moveTo(x, 76);
-    ctx.lineTo(x + 24, 76 + wave * 0.4);
-    ctx.lineTo(x + 24, 90 + wave);
-    ctx.lineTo(x, 90);
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  const sorted = [...match.teams[0].players, ...match.teams[1].players].sort((a, b) => a.y - b.y);
-  for (const p of sorted) {
-    drawPlayer(ctx, match, p, p.team === 0 && p.idx === match.activeIdx && match.phase === PHASE.PLAY);
-  }
-  drawBall(ctx, match);
-  for (const particle of match.particles) {
-    ctx.save();
-    ctx.translate(particle.x, particle.y);
-    ctx.rotate(particle.rot);
-    ctx.globalAlpha = clamp(particle.life, 0, 1);
-    ctx.fillStyle = particle.color;
-    ctx.fillRect(-particle.size / 2, -particle.size / 4, particle.size, particle.size / 2);
-    ctx.restore();
-  }
-  drawWeather(ctx, match);
-  ctx.restore();
+  drawScene3D(ctx, match);
   drawHud(ctx, match, input);
   drawBanner(ctx, match);
 }
